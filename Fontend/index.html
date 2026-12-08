@@ -12,7 +12,7 @@
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <!-- Scoped Map Component CSS -->
-    <link rel="stylesheet" href="map-widget.css">
+    <link rel="stylesheet" href="map-widget.css?v=20261208-2">
 
     <style>
 
@@ -235,6 +235,58 @@ nav ul li a:hover {
     border-radius: 20px;
     font-size: 13px;
     font-weight: bold;
+}
+
+.status.open {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status.closed {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status.unknown {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.sync-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: #111c3a;
+    border: 1px solid #263b68;
+    border-radius: 10px;
+    font-size: 13px;
+    color: #cbd5e1;
+}
+
+.sync-refresh-btn {
+    background: #172554;
+    color: #93c5fd;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.25s;
+}
+
+.sync-refresh-btn:hover:not(:disabled) {
+    background: #3b82f6;
+    color: #ffffff;
+}
+
+.sync-refresh-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 /* VIEW DETAILS LINK */
@@ -560,6 +612,7 @@ footer p {
         width: 15px;
     }
 }
+
 </style>
 
 </head>
@@ -662,6 +715,10 @@ footer p {
 
         </div>
 
+        <div class="sync-bar" id="scheduleSyncBar">
+            <span id="scheduleSyncText">Checking live train schedules...</span>
+            <button type="button" class="sync-refresh-btn" id="refreshGateStatusBtn">Refresh Status</button>
+        </div>
 
         <div class="gate-container" id="gateContainer">
 
@@ -826,13 +883,14 @@ document.querySelectorAll(".card-map-btn").forEach(function (btn) {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- Dedicated Map Component & Existing Map Logic -->
-    <script src="map-component.js"></script>
+    <script src="map-component.js?v=20261208"></script>
     <script>
         if (window.LCMapComponent) {
             window.LCMapComponent.mount("lcMapMount");
         }
     </script>
-    <script src="../maps-location/script.js"></script>
+    <script src="../maps-location/script.js?v=20261208-routes3"></script>
+    <script src="gate-status.js?v=20261208-map-only"></script>
 
 </body>
 

@@ -106,3 +106,5 @@ body.standalone-map-page p {
     border-radius: 5px;
     cursor: pointer;
 }
+
+#simulatedGateLabel:not([hidden]) { display: block; margin: 10px auto; color: #991b1b; }

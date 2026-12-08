@@ -11,7 +11,7 @@
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <!-- Our CSS file -->
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261208-2">
 </head>
 <body class="standalone-map-page">
 
@@ -35,6 +35,8 @@
     </select>
 
     <button onclick="findRoute()">Find Route</button>
+    <button id="simulateGateBtn" type="button" aria-pressed="false" onclick="toggleGateSimulation()">Simulate closed gate</button>
+    <p id="mapStatus" role="status" aria-live="polite"></p>
 
     <p id="distance"></p>
     <div id="routeOptions"></div>
@@ -46,7 +48,8 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- Our JavaScript file -->
-    <script src="script.js"></script>
+    <script src="script.js?v=20261208-routes3"></script>
+    <script src="../Fontend/gate-status.js?v=20261208"></script>
 
 </body>
 </html>

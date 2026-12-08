@@ -12,7 +12,7 @@
           href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
     <!-- Scoped Map Component CSS -->
-    <link rel="stylesheet" href="map-widget.css">
+    <link rel="stylesheet" href="map-widget.css?v=20261208-2">
 
     <style>
 
@@ -597,6 +597,7 @@ footer {
 
 }
 
+
 </style>
 
 </head>
@@ -657,7 +658,7 @@ footer {
 
                 <div class="info-box">
                     <p>Last Updated</p>
-                    <h3>Not Available</h3>
+                    <h3 id="lastUpdatedVal">Not Available</h3>
                 </div>
 
             </div>
@@ -759,28 +760,28 @@ footer {
 
     <div class="train-item">
         <p>Train Name</p>
-        <h4>Not Available</h4>
+        <h4 id="trainNameVal">Not Available</h4>
     </div>
 
     <div class="train-item">
         <p>Train Number</p>
-        <h4>Not Available</h4>
+        <h4 id="trainNumberVal">Not Available</h4>
     </div>
 
     <div class="train-item">
         <p>Direction</p>
-        <h4>Not Available</h4>
+        <h4 id="trainDirectionVal">Not Available</h4>
     </div>
 
     <div class="train-item">
         <p>Expected Arrival Time</p>
-        <h4>Not Available</h4>
+        <h4 id="trainArrivalVal">Not Available</h4>
     </div>
 
 </div>
             </div>
 
-            <p class="train-update">
+            <p class="train-update" id="trainUpdatedVal">
                 Last updated: Not Available
             </p>
 
@@ -799,7 +800,7 @@ footer {
 
 <!-- Leaflet JavaScript -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="map-component.js"></script>
+<script src="map-component.js?v=20261208"></script>
 <script>
 (function () {
     const params = new URLSearchParams(window.location.search);
@@ -845,7 +846,7 @@ footer {
     }
 })();
 </script>
-<script src="../maps-location/script.js"></script>
+<script src="../maps-location/script.js?v=20261208-routes3"></script>
 <script>
 (function () {
     const crossingName = window.__lcDetailsCrossing || "Mydala";
@@ -869,8 +870,7 @@ footer {
         function syncMapDisplay() {
             if (!window.LCMap) return;
             window.LCMap.invalidateSize();
-            const hasRoutes = window.LCMap.getAvailableRoutes().length > 0;
-            if (forceFocusCrossing || !hasRoutes) {
+            if (forceFocusCrossing) {
                 window.LCMap.focusCrossing(crossingName);
             }
         }
@@ -889,16 +889,19 @@ footer {
     }
 
     if (altRoutesBtn) {
-        altRoutesBtn.addEventListener("click", function () {
-            if (routeBox.style.display === "none" || routeBox.style.display === "") {
-                openMapPanel(false);
-            } else {
-                routeBox.style.display = "none";
+        altRoutesBtn.addEventListener("click", async function () {
+            openMapPanel(false);
+            altRoutesBtn.disabled = true;
+            try {
+                await window.LCMap.findFarSideFromLocation(crossingName);
+            } finally {
+                altRoutesBtn.disabled = false;
             }
         });
     }
 })();
 </script>
+<script src="gate-status.js?v=20261208-map-only"></script>
 </body>
 
 </html>

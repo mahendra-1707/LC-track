@@ -153,6 +153,7 @@
     border-color: #3b82f6;
 }
 
+.lc-map-widget #simulateGateBtn,
 .lc-map-widget #findRouteBtn {
     padding: 10px 18px;
     background-color: #16a34a;
@@ -165,8 +166,16 @@
     transition: 0.2s;
 }
 
+.lc-map-widget #simulateGateBtn:hover:not(:disabled),
 .lc-map-widget #findRouteBtn:hover:not(:disabled) {
     background-color: #15803d;
+}
+
+#simulatedGateLabel:not([hidden]) {
+    flex-basis: 100%;
+    color: #fca5a5;
+    font-size: 13px;
+    text-align: center;
 }
 
 .lc-map-status {
@@ -323,6 +332,7 @@
 
     .lc-map-widget #destination,
     .lc-map-widget #findRouteBtn,
+    .lc-map-widget #simulateGateBtn,
     .lc-map-widget #locationBtn {
         width: 100%;
         min-width: 0;

@@ -49,6 +49,7 @@
                                 '<option value="4">Heggere</option>' +
                             '</select>' +
                             '<button id="findRouteBtn" type="button" onclick="findRoute()">Find Route</button>' +
+                            '<button id="simulateGateBtn" type="button" aria-pressed="false" onclick="toggleGateSimulation()">Simulate closed gate</button>' +
                         '</div>' +
                         '<p id="mapStatus" class="lc-map-status" role="status" aria-live="polite"></p>' +
                         '<p id="distance"></p>' +

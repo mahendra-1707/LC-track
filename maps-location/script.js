@@ -15,6 +15,96 @@ var selectedRouteIndex = 0;
 
 // Prevent duplicate concurrent route requests
 var isFindingRoute = false;
+var requestedCrossing = null;
+var routeVersion = 0;
+var reroutePending = false;
+const closureKey = "lc-track.simulated-closed.";
+const simulatedGates = new Set();
+function isSimulated(index) {
+    return simulatedGates.has(String(index));
+}
+var resumeRealRoute = false;
+var farSideRequested = false;
+var farSideMarker = null;
+
+function renderSimulation() {
+    const destSelect = document.getElementById("destination");
+    const button = document.getElementById("simulateGateBtn");
+    if (!destSelect || !button) return;
+    const selected = destSelect.value || "0";
+    button.setAttribute("aria-pressed", String(isSimulated(selected)));
+    button.textContent = isSimulated(selected) ? "Live" : "Simulate closed gate";
+    let label = document.getElementById("simulatedGateLabel");
+    if (!label) {
+        label = document.createElement("span");
+        label.id = "simulatedGateLabel";
+        label.setAttribute("role","status");
+        button.before(label);
+    }
+    label.textContent = isSimulated(selected) ? crossings[selected].name+" CLOSED (simulated)" : "";
+    label.hidden = !isSimulated(selected);
+    crossingMarkers.forEach((marker,i)=>marker.setPopupContent(buildCrossingPopupHtml(crossings[i],i)));
+    document.dispatchEvent(new Event("lc-simulation-change"));
+}
+
+function setGateSimulation(index, active, persist = true) {
+    index = String(index);
+    if (isSimulated(index) === active) return;
+    if (active) simulatedGates.add(index);
+    else simulatedGates.delete(index);
+    if (persist) {
+        try {
+            const key = closureKey + crossings[index].name;
+            if (active) localStorage.setItem(key,"1");
+            else localStorage.removeItem(key);
+        } catch { /* Keep the override in memory if storage is unavailable. */ }
+    }
+    renderSimulation();
+}
+
+function toggleGateSimulation(gateName) {
+    const select = document.getElementById("destination");
+    const index = typeof gateName === "string" ? resolveCrossingIndex(gateName) : Number(select.value || "0");
+    if (index < 0) return;
+    if (typeof gateName !== "string" && select.value === "") select.value = String(index);
+    const ending = isSimulated(index);
+    if (!ending && select.value === String(index)) resumeRealRoute = requestedCrossing === select.value && !!userLocation;
+    setGateSimulation(index,!ending);
+    if (select.value !== String(index)) {
+        if (requestedCrossing !== null) {
+            ++routeVersion;
+            clearDisplayedRoutes();
+            if (isFindingRoute) reroutePending=true;
+            else findRoute();
+        }
+        return;
+    }
+    ++routeVersion;
+    clearDisplayedRoutes();
+    const calculate = !ending || resumeRealRoute;
+    requestedCrossing = calculate ? select.value : null;
+    reroutePending = calculate && isFindingRoute;
+    if (ending) routeMessage("Simulation ended. Current gate status restored.", "info");
+    if (calculate && !isFindingRoute) findRoute();
+}
+
+function clearDisplayedRoutes() {
+    if (farSideMarker) {
+        farSideMarker.remove();
+        farSideMarker = null;
+    }
+    routeLayers.forEach(layer => layer.remove());
+    routeLayers = [];
+    availableRoutes = [];
+    selectedRouteIndex = -1;
+    document.getElementById("routeOptions").replaceChildren();
+    document.getElementById("distance").textContent = "";
+}
+
+function routeMessage(text, type) {
+    setMapStatus(text,type);
+    if (!document.getElementById("mapStatus")) document.getElementById("distance").textContent=text;
+}
 
 // Track pending initial fitBounds when container starts hidden
 var needsInitialBounds = false;
@@ -55,6 +145,61 @@ var crossingLocations = crossings.map(function (crossing) {
 
 // Permanent crossing markers indexed alongside crossings[]
 var crossingMarkers = [];
+var latestCrossingStatuses = {};
+
+function escapePopupHtml(text) {
+    if (text === null || text === undefined) return "";
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function buildCrossingPopupHtml(crossing, index) {
+    var html =
+        "<b>" + escapePopupHtml(crossing.name) + "</b><br>" +
+        "Latitude: " + crossing.latitude + "<br>" +
+        "Longitude: " + crossing.longitude;
+
+    if (isSimulated(index)) return html + "<br><b>Simulation: CLOSED</b>";
+    var statusInfo = latestCrossingStatuses[index];
+    if (statusInfo && statusInfo.status) {
+        var st = String(statusInfo.status).toUpperCase();
+        var color = st === "CLOSED" ? "#b91c1c" : (st === "OPEN" ? "#15803d" : "#92400e");
+        html += "<br>Gate Status: <b style='color:" + color + ";'>" + escapePopupHtml(st) + "</b>";
+        if (st === "CLOSED" && statusInfo.train && statusInfo.train.arrival_time) {
+            html += "<br>Train #" + escapePopupHtml(statusInfo.train.train_number || "") +
+                " Arrival: " + escapePopupHtml(String(statusInfo.train.arrival_time).slice(0, 5));
+        }
+    }
+    return html;
+}
+
+function updateGateStatuses(statusByName) {
+    if (!statusByName || typeof statusByName !== "object") return;
+    var changed = false;
+    Object.keys(statusByName).forEach(function (nameKey) {
+        var idx = resolveCrossingIndex(nameKey);
+        if (idx !== -1) {
+            const wasClosed = latestCrossingStatuses[idx]?.status === "CLOSED";
+            changed ||= !isSimulated(idx) && wasClosed !== (statusByName[nameKey]?.status === "CLOSED");
+            latestCrossingStatuses[idx] = statusByName[nameKey];
+        }
+    });
+    crossings.forEach(function (crossing, idx) {
+        if (crossingMarkers[idx]) {
+            crossingMarkers[idx].setPopupContent(buildCrossingPopupHtml(crossing, idx));
+        }
+    });
+    if (changed && requestedCrossing !== null && requestedCrossing === document.getElementById("destination").value) {
+        ++routeVersion;
+        clearDisplayedRoutes();
+        if(isFindingRoute) reroutePending=true;
+        else findRoute();
+    }
+}
 
 // Variable to store the user's location marker
 var userMarker;
@@ -139,17 +284,13 @@ function initLCMap(options) {
 
     // Add permanent markers
     crossingMarkers = [];
-    crossings.forEach(function (crossing) {
+    crossings.forEach(function (crossing, idx) {
         var marker = L.marker([
             crossing.latitude,
             crossing.longitude
         ]).addTo(map);
 
-        marker.bindPopup(
-            "<b>" + crossing.name + "</b><br>" +
-            "Latitude: " + crossing.latitude + "<br>" +
-            "Longitude: " + crossing.longitude
-        );
+        marker.bindPopup(buildCrossingPopupHtml(crossing, idx));
 
         crossingMarkers.push(marker);
     });
@@ -197,7 +338,10 @@ function initLCMap(options) {
         if (idx !== -1) {
             var destSelect = document.getElementById("destination");
             if (destSelect) {
+                if (destSelect.value !== String(idx)) {
                 destSelect.value = String(idx);
+                destSelect.dispatchEvent(new Event("change"));
+            }
             }
             if (isMapContainerVisible(mapEl)) {
                 focusCrossing(idx);
@@ -216,10 +360,14 @@ function focusCrossing(identifier, options) {
     }
     var idx = resolveCrossingIndex(identifier);
     if (idx === -1 || !map) return false;
+    if (isSimulated(idx) && requestedCrossing === String(idx)) return true;
 
     var destSelect = document.getElementById("destination");
     if (destSelect) {
-        destSelect.value = String(idx);
+        if (destSelect.value !== String(idx)) {
+                destSelect.value = String(idx);
+                destSelect.dispatchEvent(new Event("change"));
+            }
     }
 
     var mapEl = document.getElementById("map");
@@ -259,68 +407,53 @@ function resetMapView() {
 }
 
 // Function to get the user's current location
-function getMyLocation() {
-    if (!map) {
-        initLCMap();
-    }
-
-    var locationBtn = document.getElementById("locationBtn");
-
-    // Check whether the browser supports geolocation
-    if (navigator.geolocation) {
-        if (locationBtn) {
-            locationBtn.disabled = true;
-        }
-        setMapStatus("Detecting your current location...", "loading");
-
-        navigator.geolocation.getCurrentPosition(
-            function (position) {
-                if (locationBtn) {
-                    locationBtn.disabled = false;
-                }
-
-                // Get latitude and longitude
-                var latitude = position.coords.latitude;
-                var longitude = position.coords.longitude;
-                // Save location for route calculation
-                userLocation = [latitude, longitude];
-
-                // Remove the previous user marker
-                if (userMarker) {
-                    map.removeLayer(userMarker);
-                }
-
-                // Add marker for the user's location
-                userMarker = L.marker([latitude, longitude])
-                    .addTo(map);
-
-                // Show user's location details
-                userMarker.bindPopup(
-                    "<b>Your Current Location</b><br>" +
-                    "Latitude: " + latitude.toFixed(6) +
-                    "<br>Longitude: " + longitude.toFixed(6)
-                ).openPopup();
-
-                // Move the map to the user's location
-                map.invalidateSize();
-                map.setView([latitude, longitude], 15);
-                setMapStatus(
-                    "Current location set (" + latitude.toFixed(4) + ", " + longitude.toFixed(4) + "). Choose a railway crossing and click Find Route.",
-                    "success"
-                );
-            },
-            function (error) {
-                if (locationBtn) {
-                    locationBtn.disabled = false;
-                }
-                setMapStatus("Unable to get your location. Please allow location access.", "error");
-                alert("Unable to get your location. Please allow location access.");
-            }
+async function getMyLocation() {
+    if (!map) initLCMap();
+    const button = document.getElementById("locationBtn");
+    if (button) button.disabled = true;
+    routeMessage("Detecting your current location...", "loading");
+    try {
+        if (!navigator.geolocation) throw Error("Geolocation is unavailable in this browser.");
+        const position = await new Promise((resolve,reject) =>
+            navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:15000})
         );
-    } else {
-        setMapStatus("Geolocation is not supported by your browser.", "error");
-        alert("Geolocation is not supported by your browser.");
+        const {latitude,longitude} = position.coords;
+        userLocation = [latitude,longitude];
+        if (userMarker) userMarker.remove();
+        userMarker = L.marker(userLocation).addTo(map)
+            .bindPopup("<b>Your Current Location</b><br>Latitude: "+latitude.toFixed(6)+"<br>Longitude: "+longitude.toFixed(6));
+        map.invalidateSize();
+        map.setView(userLocation,15);
+        routeMessage("Current location set. Choose a railway crossing to find a route.", "success");
+        return userLocation;
+    } catch (error) {
+        const reason = error.code === 1 ? "Allow location access in your browser and try again." :
+            "Your current location is unavailable. Check location services and try again.";
+        routeMessage(reason, "error");
+        return null;
+    } finally {
+        if (button) button.disabled = false;
     }
+}
+
+async function findFarSideFromLocation(crossingName) {
+    const select = document.getElementById("destination");
+    const index = resolveCrossingIndex(crossingName);
+    if (index < 0) return;
+    if (select.value !== String(index)) {
+        select.value = String(index);
+        select.dispatchEvent(new Event("change"));
+    }
+    const version = ++routeVersion;
+    requestedCrossing = null;
+    reroutePending = false;
+    farSideRequested = true;
+    clearDisplayedRoutes();
+    const origin = await getMyLocation();
+    if (!origin || version !== routeVersion) return;
+    requestedCrossing = select.value;
+    if (isFindingRoute) reroutePending = true;
+    else await findRoute();
 }
 
 async function findRoute() {
@@ -332,7 +465,7 @@ async function findRoute() {
     }
 
     // Check user's location
-    if (!userLocation) {
+    if (!userLocation && !isSimulated(document.getElementById("destination").value)) {
         setMapStatus("Please click My Current Location first.", "error");
         alert("Please click My Current Location first.");
         return;
@@ -354,54 +487,52 @@ async function findRoute() {
         return;
     }
 
-    // OSRM uses longitude,latitude format
-    var start = userLocation[1] + "," + userLocation[0];
-    var end = destination.longitude + "," + destination.latitude;
-
-    // Request alternative routes
-    var url = "https://router.project-osrm.org/route/v1/driving/"
-        + start + ";" + end
-        + "?overview=full&geometries=geojson&alternatives=true";
-
+    requestedCrossing = selectedIndex;
+    const version = ++routeVersion;
+    const simulation = isSimulated(selectedIndex);
+    const closed = crossings.filter((gate,i)=>latestCrossingStatuses[i]?.status==="CLOSED" || isSimulated(i));
+    const divert = farSideRequested || closed.includes(destination);
+    if (divert && !closed.includes(destination)) closed.push(destination);
+    clearDisplayedRoutes();
     var findBtn = document.getElementById("findRouteBtn");
     isFindingRoute = true;
     if (findBtn) {
         findBtn.disabled = true;
         findBtn.textContent = "Finding Route...";
     }
-    setMapStatus("Finding alternative driving routes to " + destination.name + "...", "loading");
+    setMapStatus((simulation ? "Simulation: finding a diversion to " : "Finding alternative driving routes to ") + destination.name + "...", "loading");
 
     try {
-        var response = await fetch(url);
-        if (!response.ok) {
-            throw new Error("Routing request failed with status " + response.status);
+        let routes;
+        if(divert){
+            const {closedGateRoutes,simulationApproach}=await import("./closed-routes.mjs?v=20261208-routes3");
+            const start = userLocation || await simulationApproach(destination.name);
+            routes=await closedGateRoutes(start,destination.name,closed);
+        } else {
+            // OSRM uses longitude,latitude format
+            var start = userLocation[1] + "," + userLocation[0];
+            var end = destination.longitude + "," + destination.latitude;
+        
+            // Request alternative routes
+            var url = "https://router.project-osrm.org/route/v1/driving/"
+                + start + ";" + end
+                + "?overview=full&geometries=geojson&alternatives=true";
+            const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+            if(!response.ok) throw Error("Regional road routing is unavailable.");
+            routes=(await response.json()).routes || [];
         }
-        var data = await response.json();
-
-        if (data.code !== "Ok" || !data.routes || data.routes.length === 0) {
-            setMapStatus("No routes found to " + destination.name + ".", "error");
-            alert("No routes found.");
+        if(version!==routeVersion || selectedIndex!==document.getElementById("destination").value) return;
+        if(!routes.length){
+            routeMessage(simulation ? "Simulation: no mapped diversion reaches the opposite side of "+destination.name+"." : divert ? "No mapped diversion to the other side of "+destination.name+" was found." : "No road route found.", "error");
             return;
         }
+        if (divert) routes.forEach(route=>{route.farSide=true;});
+        availableRoutes=routes;
 
-        // Remove previous routes
-        routeLayers.forEach(function (layer) {
-            map.removeLayer(layer);
-        });
-
-        routeLayers = [];
-        availableRoutes = [];
-
-        // Clear previous route information
-        document.getElementById("routeOptions").innerHTML = "";
-
-        // Store returned routes
-        availableRoutes = data.routes;
-
-        var colors = ["blue", "red", "green"];
+        var colors = ["#16a34a", "#2563eb", "#dc2626"];
 
         // Display every returned route
-        data.routes.forEach(function (route, index) {
+        routes.forEach(function (route, index) {
             var routeLayer = L.geoJSON(route.geometry, {
                 style: {
                     color: colors[index % colors.length],
@@ -420,7 +551,7 @@ async function findRoute() {
             routeCard.className = "route-option";
 
             routeCard.innerHTML =
-                "<b>Route " + (index + 1) + "</b><br>" +
+                "<b style='color:" + colors[index % colors.length] + "'>" + (divert ? (index === 0 ? "Shortest diversion " : "Alternative diversion ") : "Route ") + (index + 1) + "</b><br>" +
                 "Distance: " + distance + " km<br>" +
                 "<button type='button'>Select this route</button>";
 
@@ -455,18 +586,22 @@ async function findRoute() {
         });
 
         setMapStatus(
-            "Found " + data.routes.length + " route(s) to " + destination.name + ". Click a route line or card to highlight it.",
+            simulation ? "Simulation: "+destination.name+" is CLOSED. Found "+routes.length+" route(s) to the other side. Select a route to highlight it." : divert ? "Found "+routes.length+" route(s) from your current location to the opposite approach, avoiding "+destination.name+" gate." : "Found "+routes.length+" route(s) to "+destination.name+".",
             "success"
         );
     } catch (error) {
-        console.log(error);
-        setMapStatus("Unable to calculate alternative routes. Check your internet connection.", "error");
-        alert("Unable to calculate alternative routes. Check your internet connection.");
+        if(version===routeVersion && selectedIndex===document.getElementById("destination").value){
+            routeMessage(simulation ? "Simulation: "+error.message : divert ? "No confirmed diversion to the other side. "+error.message : error.message, "error");
+        }
     } finally {
         isFindingRoute = false;
         if (findBtn) {
             findBtn.disabled = false;
             findBtn.textContent = "Find Route";
+        }
+        if(reroutePending){
+            reroutePending=false;
+            if(requestedCrossing===document.getElementById("destination").value) findRoute();
         }
     }
 }
@@ -476,13 +611,22 @@ function selectRoute(index) {
     if (!availableRoutes[index]) return;
 
     selectedRouteIndex = index;
+    if (farSideMarker) farSideMarker.remove();
+    farSideMarker = null;
+    const route = availableRoutes[index];
+    if (route.farSide) {
+        const [lon,lat] = route.geometry.coordinates.at(-1);
+        farSideMarker = L.circleMarker([lat,lon],{radius:7,color:"#166534",fillOpacity:1})
+            .addTo(map).bindTooltip("Other side of the gate",{permanent:true,direction:"top"});
+    }
 
     // Highlight the selected route
     routeLayers.forEach(function (layer, i) {
         layer.setStyle({
-            color: i === index ? "green" : "gray",
+            color: ["#16a34a", "#2563eb", "#dc2626"][i % 3],
             weight: i === index ? 7 : 4,
-            opacity: i === index ? 1 : 0.45
+            opacity: i === index ? 1 : 0.8,
+            dashArray: i === index ? null : "8 6"
         });
     });
 
@@ -508,6 +652,38 @@ function selectRoute(index) {
     });
 }
 
+document.getElementById("destination")?.addEventListener("change",()=>{
+    renderSimulation();
+    resumeRealRoute=false;
+    farSideRequested=false;
+    requestedCrossing=null;
+    reroutePending=false;
+    ++routeVersion;
+    clearDisplayedRoutes();
+});
+
+function loadGateSimulations() {
+    crossings.forEach((gate,i)=>{
+        try {
+            if (localStorage.getItem(closureKey+gate.name)==="1") simulatedGates.add(String(i));
+            else simulatedGates.delete(String(i));
+        } catch { /* Use the current in-memory state. */ }
+    });
+    renderSimulation();
+}
+document.addEventListener("DOMContentLoaded",loadGateSimulations);
+window.addEventListener("storage",event=>{
+    if (event.key!==null && !event.key.startsWith(closureKey)) return;
+    loadGateSimulations();
+    if (requestedCrossing!==null) {
+        ++routeVersion;
+        clearDisplayedRoutes();
+        if(isFindingRoute) reroutePending=true;
+        else if(userLocation || isSimulated(requestedCrossing)) findRoute();
+        else requestedCrossing=null;
+    }
+});
+
 // Public bridge for integrated frontend pages
 window.LCMap = {
     init: initLCMap,
@@ -525,9 +701,11 @@ window.LCMap = {
             map.invalidateSize();
         }
     },
+    findFarSideFromLocation: findFarSideFromLocation,
     getMyLocation: getMyLocation,
     findRoute: findRoute,
-    selectRoute: selectRoute
+    selectRoute: selectRoute,
+    updateGateStatuses: updateGateStatuses
 };
 
 // Auto-initialize when #map is already present in DOM (standalone & integrated pages)
