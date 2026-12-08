@@ -1,5 +1,9 @@
-﻿{
+{
   "redirects": [
-    { "source": "/", "destination": "/Fontend/index.html", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/Fontend/index.html",
+      "permanent": false
+    }
   ]
 }
