@@ -2,6 +2,16 @@
 
 LC-track is a community project for viewing railway level-crossing information, train timings, and map routes. It includes a FastAPI backend, a public website, and an admin dashboard backed by PostgreSQL and PostGIS.
 
+## Project links
+
+- Repository: [github.com/mahendra-1707/LC-track](https://github.com/mahendra-1707/LC-track)
+- Live website: [lc-gate.vercel.app](https://lc-gate.vercel.app/)
+- Feedback form: [About and feedback](https://lc-gate.vercel.app/Fontend/index.html#about)
+- Admin and user sign-in: [LC-track sign-in](https://lc-gate.vercel.app/Fontend/admin/)
+- Backend health: [lc-track.onrender.com/health](https://lc-track.onrender.com/health)
+
+The website is hosted on Vercel, the API on Render, and application data in PostgreSQL with PostGIS. The free Render service may take time to wake up after inactivity.
+
 ## What the app does
 
 - Shows crossing information and scheduled train information on the public website. Actual gate status is unknown: the app does not receive a verified gate sensor or operator feed.
@@ -20,7 +30,14 @@ LC-track is a community project for viewing railway level-crossing information, 
 
 ## Run locally on Windows
 
-Open PowerShell in the project root and install the backend dependencies:
+Clone the repository and open its folder in PowerShell:
+
+```powershell
+git clone https://github.com/mahendra-1707/LC-track.git
+cd LC-track
+```
+
+Create a virtual environment and install the backend dependencies:
 
 ```powershell
 python -m venv .venv
@@ -78,6 +95,33 @@ Keep both windows open. Visit [the public website](http://127.0.0.1:8765/) and s
 Use the provided local website server: running a generic file server from the project root can expose `.env` and other private files. See [the setup guide](docs/admin_setup.md) for more details.
 
 Google sign-in and password recovery need Google OAuth and a Resend email service before they can be used. See [account provider setup](docs/account_providers.md). Admin credentials are managed through the hosting environment and are not reset through the user password-recovery form.
+
+## Accounts and feedback
+
+- **Admin:** Sign in using `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Use the dashboard tabs to manage trains, station timings, stations, gates, and view registered users and feedback. Admin changes are stored in the database.
+- **Regular user:** Create an account from the same sign-in page. A regular user is directed to the public dashboard and cannot use admin endpoints.
+- **Google sign-in:** The live Google client is currently in testing mode. Only Google accounts added as test users can sign in until the Google consent screen is completed and the app is published. Google accounts are separate from existing username accounts.
+- **Forgot password:** The form is implemented, but live email recovery is not enabled for general users. Resend requires a verified sending domain for general delivery. Once configured, username accounts need a verified recovery email; Google-only users recover access through Google. This does not reset admin credentials.
+- **Feedback:** Visitors can send their name, an optional email, and a message from the About section. Admins can view submissions in the Feedback tab. The dashboard refreshes records every 10 seconds when open and not editing.
+
+## Deploy your own copy
+
+1. Create a PostgreSQL database with PostGIS available. Set `DATABASE_URL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` as private environment variables in Render. Set `FRONTEND_ORIGINS` to your website origin when direct cross-origin access is needed. The included `render.yaml` sets `READ_ONLY=true` for public catalog writes; authenticated admin changes, account endpoints, and feedback submissions remain available through the admin backend.
+2. Deploy the `backend` directory to Render. The build command is `pip install -r requirements.txt`; the start command is `python initialize.py && uvicorn app.admin_backend:app --host 0.0.0.0 --port $PORT`. Initialization enables PostGIS if needed and applies database migrations. Confirm that the database account has the required extension and migration permissions.
+3. Deploy the repository to Vercel. Update the `/api/:path*` destination in `vercel.json` to your Render backend URL. The existing production site uses `https://lc-track.onrender.com`.
+4. To enable Google or password recovery, configure the optional provider environment variables and authorized origins as described in [account provider setup](docs/account_providers.md). Keep credentials in hosting environment settings, never in the repository. Changes to environment variables require a restart or deployment to take effect.
+
+The live site currently uses its Vercel-provided address; a custom website domain is optional. A verified sending domain is required for the existing Resend setup to deliver password-recovery emails to general users.
+
+## Tests
+
+With the local database configured and migrations applied, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
+```
+
+The tests use rollback-only database transactions. Account-provider tests mock Google and email delivery, so a real provider test is still needed after setup.
 
 ## Project structure
 
