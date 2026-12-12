@@ -35,6 +35,6 @@ In a second terminal, start the local site:
 
 Open `http://127.0.0.1:8765/` and select Login. Admin credentials open the dashboard; visitors can register regular accounts on the same page. Registered users appear in the admin Users tab. Passwords are hashed and are not displayed to admins. The site server only exposes public files; do not replace it with `python -m http.server` from the project root because that would expose `.env`.
 
-The admin login currently connects to `http://127.0.0.1:8000`. A deployed site needs a configured public API address, HTTPS, `DATABASE_URL`, admin credentials, and `FRONTEND_ORIGINS`. The current Render configuration starts the public API rather than the admin entry point.
+For local use, the login connects to `http://127.0.0.1:8000`. The Vercel configuration forwards `/api/` requests to the Render service at `https://lc-track.onrender.com`. Configure Render with `DATABASE_URL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`; its start command must be `python initialize.py && uvicorn app.admin_backend:app --host 0.0.0.0 --port $PORT`. Set `FRONTEND_ORIGINS` to the exact frontend origins for any direct cross-origin API clients. Use HTTPS.
 
 Admin changes are saved to the database. Public gate cards are currently hard-coded, so adding or deleting gates does not automatically change those cards. Records with dependent schedules, gate observations, or reports cannot be deleted until those dependencies are resolved.

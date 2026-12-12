@@ -1,4 +1,10 @@
 {
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://lc-track.onrender.com/api/:path*"
+    }
+  ],
   "redirects": [
     {
       "source": "/admin.html",

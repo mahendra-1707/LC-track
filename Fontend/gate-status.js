@@ -10,7 +10,7 @@
     var API_BASE_URL = (
         window.LC_API_BASE_URL ||
         params.get("api") ||
-        "http://127.0.0.1:8000"
+        ((location.hostname === "localhost" || location.hostname === "127.0.0.1") ? "http://127.0.0.1:8000" : location.origin)
     ).replace(/\/+$/, "");
 
     var CROSSING_STATION_MAP = {
@@ -160,17 +160,13 @@
                     " at " + formatTimeLabel(stationInfo.next_train.arrival_time) +
                     " • Updated " + syncTime;
             } else {
-                updatedEl.textContent = "No train near arrival • Updated " + syncTime;
+                updatedEl.textContent = (effectiveStatus === "UNKNOWN" ? "No schedule available" : "No scheduled arrival nearby") + " • Updated " + syncTime;
             }
         });
 
         var syncBanner = document.getElementById("scheduleSyncText");
         if (syncBanner) {
-            var beforeM = data.window_before_minutes != null ? data.window_before_minutes : 5;
-            var afterM = data.window_after_minutes != null ? data.window_after_minutes : 5;
-            syncBanner.textContent =
-                "Live schedule sync active (CLOSED within -" + beforeM + "m / +" + afterM +
-                "m of train_schedules.arrival_time, else OPEN) • Last checked: " + syncTime;
+            syncBanner.textContent = "Schedule information updated: " + syncTime + ". Actual gate status is unknown.";
         }
     }
 

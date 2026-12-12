@@ -5,12 +5,16 @@ services:
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: python initialize.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: python initialize.py && uvicorn app.admin_backend:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         sync: false
       - key: FRONTEND_ORIGINS
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
         sync: false
       - key: READ_ONLY
         value: "true"

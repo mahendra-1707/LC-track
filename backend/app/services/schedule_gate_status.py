@@ -1,5 +1,6 @@
 from datetime import datetime, time as dt_time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
@@ -13,6 +14,7 @@ CLOSURE_BEFORE_MINUTES = 5
 CLOSURE_AFTER_MINUTES = 5
 SCHEDULE_SOURCE = "TRAIN_SCHEDULE"
 SECONDS_PER_DAY = 86400
+LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
 
 
 def _to_seconds(t: dt_time) -> int:
@@ -59,7 +61,7 @@ def evaluate_station_schedule_status(
     Returns CLOSED if current local time is within [-after_minutes, +before_minutes]
     of any scheduled arrival_time at this station; otherwise returns OPEN.
     """
-    now_dt = now_local or datetime.now().astimezone()
+    now_dt = now_local or datetime.now(LOCAL_TIMEZONE)
     now_time = now_dt.time()
     before_sec = before_minutes * 60
     after_sec = after_minutes * 60
@@ -72,6 +74,15 @@ def evaluate_station_schedule_status(
         )
         .all()
     )
+
+    if not schedules:
+        return {
+            "status": GateState.UNKNOWN,
+            "active_train": None,
+            "next_train": None,
+            "evaluated_at": now_dt,
+            "reason": "No arrival schedules available for this station.",
+        }
 
     active_matches: list[tuple[int, TrainSchedule]] = []
     upcoming_candidates: list[tuple[int, TrainSchedule]] = []
@@ -122,7 +133,7 @@ def sync_crossing_status_from_schedules(
     Evaluate train_schedules.arrival_time for crossing.station_id and update
     the gate_status table to CLOSED or OPEN accordingly.
     """
-    now_dt = now_local or datetime.now().astimezone()
+    now_dt = now_local or datetime.now(LOCAL_TIMEZONE)
     eval_info = evaluate_station_schedule_status(crossing.station_id, db, now_local=now_dt)
     target_state: GateState = eval_info["status"]
 
@@ -135,13 +146,14 @@ def sync_crossing_status_from_schedules(
 
     if latest and latest.source == SCHEDULE_SOURCE and latest.status == target_state:
         latest.reported_at = now_dt
+        latest.is_verified = False
         record = latest
     else:
         record = GateStatus(
             crossing_id=crossing.id,
             status=target_state,
             source=SCHEDULE_SOURCE,
-            is_verified=True,
+            is_verified=False,
             reported_at=now_dt,
         )
         db.add(record)
@@ -158,7 +170,7 @@ def sync_all_crossings_from_schedules(
     now_local: datetime | None = None,
 ) -> list[tuple[Crossing, GateStatus, dict[str, Any]]]:
     """Evaluate and persist gate_status (CLOSED else OPEN) for all crossings."""
-    now_dt = now_local or datetime.now().astimezone()
+    now_dt = now_local or datetime.now(LOCAL_TIMEZONE)
     crossings = db.query(Crossing).order_by(Crossing.id).all()
     station_cache: dict[int, dict[str, Any]] = {}
     synced: list[tuple[Crossing, GateStatus, dict[str, Any]]] = []
@@ -180,13 +192,14 @@ def sync_all_crossings_from_schedules(
 
         if latest and latest.source == SCHEDULE_SOURCE and latest.status == target_state:
             latest.reported_at = now_dt
+            latest.is_verified = False
             record = latest
         else:
             record = GateStatus(
                 crossing_id=crossing.id,
                 status=target_state,
                 source=SCHEDULE_SOURCE,
-                is_verified=True,
+                is_verified=False,
                 reported_at=now_dt,
             )
             db.add(record)
@@ -205,7 +218,7 @@ def build_station_schedule_summary(
     now_local: datetime | None = None,
 ) -> dict[str, Any]:
     """Sync crossing gate statuses and return station-keyed schedule status summary."""
-    now_dt = now_local or datetime.now().astimezone()
+    now_dt = now_local or datetime.now(LOCAL_TIMEZONE)
     synced = []
 
     stations = db.query(Station).order_by(Station.id).all()

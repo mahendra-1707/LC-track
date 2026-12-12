@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const apiBase = "http://127.0.0.1:8000";
+const apiBase = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8000" : location.origin;
 const catalog = {
  trains: {label:"Trains", singular:"train", fields:[["train_number","Train number"],["train_name","Train name"],["source_station_id","Source station","station"],["destination_station_id","Destination station","station"],["days_of_operation","Days of operation","optional"]]},
  stations: {label:"Stations", singular:"station", fields:[["name","Station name"],["station_code","Station code"],["latitude","Latitude","number"],["longitude","Longitude","number"]]},
