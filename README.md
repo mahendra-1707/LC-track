@@ -135,6 +135,7 @@ The tests use rollback-only database transactions. Account-provider tests mock G
 ## Current limitations
 
 - Train times are schedule estimates, not live train positions or verified gate observations. Do not rely on the app to decide whether a crossing is safe; obey railway signals and gate staff.
+- The live timetable is incomplete and contains sample records, including `TEST001`. On 12 December 2026, the Tumakuru and Kyatsandra times for trains 66570 and 66574 were checked against [Indian Railways NTES](https://enquiry.indianrail.gov.in/mntes/) and entered in the live database. Other entries still need verification, and the admin form does not record the source or verification status for these additions.
 - The public page has hard-coded gate cards. Adding or deleting a gate in the database does not automatically add or remove its card.
 - Records with dependent schedules, gate observations, or reports cannot be deleted until those dependencies are resolved.
 - Feedback submission is available through the `app.admin_backend` entry point; it is separate from the public catalog's read-only setting. The form accepts up to 2,000 characters per message and applies a basic submission rate limit.
