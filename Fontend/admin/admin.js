@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const apiBase = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8000" : location.origin;
+let emailEnabled = false, googleClientId = "", resetToken = "";
 const catalog = {
  trains: {label:"Trains", singular:"train", fields:[["train_number","Train number"],["train_name","Train name"],["source_station_id","Source station","station"],["destination_station_id","Destination station","station"],["days_of_operation","Days of operation","optional"]]},
  stations: {label:"Stations", singular:"station", fields:[["name","Station name"],["station_code","Station code"],["latitude","Latitude","number"],["longitude","Longitude","number"]]},
@@ -97,11 +98,35 @@ $("login-form").addEventListener("submit",async event=>{
    if(isAdmin){await load();$("password").value="";$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;message("");return;}
   }
   auth=null;
-  const result=await request(`/api/accounts/${registering?"register":"login"}`,{method:"POST",body:JSON.stringify(registering?{...credentials,display_name:$("display-name").value}:credentials)});
+  const result=await request(`/api/accounts/${registering?"register":"login"}`,{method:"POST",body:JSON.stringify(registering?{...credentials,display_name:$("display-name").value,email:$("registration-email").value.trim() || null}:credentials)});
+  if(registering && $("registration-email").value && emailEnabled) sessionStorage.setItem("lc_notice","Check your email to verify your recovery address.");
   sessionStorage.setItem("lc_user_token",result.token);sessionStorage.setItem("lc_user_api",apiBase);location.href="../index.html";
  } catch(error){auth=null;$("auth-error").textContent=error instanceof TypeError ? "Cannot connect to the backend. Make sure it is running, then try again." : error.message;$("auth-error").hidden=false;}
 });
 $("auth-toggle").addEventListener("click",()=>{registering=!registering;$("auth-title").textContent=registering?"Create account":"Sign in";$("auth-description").textContent=registering?"Create a user account to get started.":"Sign in with your user or admin account.";$("auth-submit").textContent=registering?"Create account":"Sign in";$("auth-toggle").textContent=registering?"Already registered? Sign in":"New here? Create a user account";$("name-label").hidden=!registering;$("display-name").required=registering;$("password").autocomplete=registering?"new-password":"current-password";$("auth-error").hidden=true;});
+$("auth-toggle").addEventListener("click",()=>{$("email-label").hidden=!registering;$("registration-email").required=registering && emailEnabled;$("forgot-toggle").hidden=registering;});
+function authView(view, note="") {
+ $("login-form").hidden=view!=="login"; $("forgot-form").hidden=view!=="forgot"; $("reset-form").hidden=view!=="reset";
+ $("forgot-toggle").hidden=view!=="login" || registering; $("google-signin").hidden=view!=="login" || !googleClientId;
+ $("auth-title").textContent=view==="forgot"?"Forgot password":view==="reset"?"Choose a new password":registering?"Create account":"Sign in";
+ $("auth-description").textContent=view==="forgot"?"Enter the verified recovery email for your user account. Admin credentials are managed in Render.":view==="reset"?"Enter a new password for your user account.":registering?"Create a user account to get started.":"Sign in with your user or admin account.";
+ $("auth-notice").textContent=note; $("auth-notice").hidden=!note; $("auth-error").hidden=true;
+}
+$("forgot-toggle").addEventListener("click",()=>authView("forgot"));
+document.querySelectorAll(".auth-back").forEach(item=>item.addEventListener("click",()=>{resetToken="";authView("login");}));
+$("forgot-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await request("/api/accounts/forgot-password",{method:"POST",body:JSON.stringify({email:$("forgot-email").value})});authView("login",result.message);}catch(error){$("auth-notice").textContent=error.message;$("auth-notice").hidden=false;}});
+$("reset-form").addEventListener("submit",async event=>{event.preventDefault();try{const result=await request("/api/accounts/reset-password",{method:"POST",body:JSON.stringify({token:resetToken,password:$("new-password").value})});resetToken="";$("new-password").value="";authView("login",result.message);}catch(error){$("auth-notice").textContent=error.message;$("auth-notice").hidden=false;}});
+async function configureAccountOptions() {
+ try {
+  const config=await request("/api/accounts/config"); emailEnabled=config.email_enabled;googleClientId=config.google_client_id;$("registration-email").required=registering && emailEnabled;
+  if(googleClientId){const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.onload=()=>{google.accounts.id.initialize({client_id:googleClientId,callback:async response=>{try{const result=await request("/api/accounts/google",{method:"POST",body:JSON.stringify({credential:response.credential})});sessionStorage.setItem("lc_user_token",result.token);sessionStorage.setItem("lc_user_api",apiBase);location.href="../index.html";}catch(error){$("auth-notice").textContent=error.message;$("auth-notice").hidden=false;}}});google.accounts.id.renderButton($("google-signin"),{theme:"outline",size:"large",text:"signin_with"});if(!$("login-form").hidden)$("google-signin").hidden=false;};document.head.append(script);}
+ } catch (_) { /* The existing username login remains available. */ }
+ const fragment=new URLSearchParams(location.hash.slice(1)), verify=fragment.get("verify"), reset=fragment.get("reset");
+ if(verify || reset) history.replaceState(null,"",location.pathname+location.search);
+ if(reset){resetToken=reset;authView("reset");}
+ if(verify){try{const result=await request("/api/accounts/verify-email",{method:"POST",body:JSON.stringify({token:verify})});authView("login",result.message);}catch(error){authView("login",error.message);}}
+}
+configureAccountOptions();
 $("record-form").addEventListener("submit",async event=>{
  event.preventDefault(); const payload={...original};
  for(const [key,,type] of (editingKind==="schedules"?timingFields:catalog[editingKind].fields)){const value=event.currentTarget.elements[key].value; payload[key]=["station","number","integer","offset"].includes(type)?Number(value):["optional","time"].includes(type)&&!value?null:value;}
