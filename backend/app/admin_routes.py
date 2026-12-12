@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from geoalchemy2.elements import WKTElement
-from admin_auth import require_admin
+from app.admin_auth import require_admin
 from app.database.connection import get_db
 from app.models import Station, Train, Crossing, TrainSchedule, GateStatus, GateHistory, CommunityReport
 from app.schemas.station import StationCreate

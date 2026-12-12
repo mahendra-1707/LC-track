@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/admin.html",
+      "destination": "/Fontend/admin/",
+      "permanent": false
+    },
+    {
       "source": "/",
       "destination": "/Fontend/index.html",
       "permanent": false

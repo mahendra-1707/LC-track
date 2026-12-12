@@ -98,7 +98,7 @@ $("login-form").addEventListener("submit",async event=>{
   }
   auth=null;
   const result=await request(`/api/accounts/${registering?"register":"login"}`,{method:"POST",body:JSON.stringify(registering?{...credentials,display_name:$("display-name").value}:credentials)});
-  sessionStorage.setItem("lc_user_token",result.token);sessionStorage.setItem("lc_user_api",apiBase);location.href="Fontend/index.html";
+  sessionStorage.setItem("lc_user_token",result.token);sessionStorage.setItem("lc_user_api",apiBase);location.href="../index.html";
  } catch(error){auth=null;$("auth-error").textContent=error instanceof TypeError ? "Cannot connect to the backend. Make sure it is running, then try again." : error.message;$("auth-error").hidden=false;}
 });
 $("auth-toggle").addEventListener("click",()=>{registering=!registering;$("auth-title").textContent=registering?"Create account":"Sign in";$("auth-description").textContent=registering?"Create a user account to get started.":"Sign in with your user or admin account.";$("auth-submit").textContent=registering?"Create account":"Sign in";$("auth-toggle").textContent=registering?"Already registered? Sign in":"New here? Create a user account";$("name-label").hidden=!registering;$("display-name").required=registering;$("password").autocomplete=registering?"new-password":"current-password";$("auth-error").hidden=true;});

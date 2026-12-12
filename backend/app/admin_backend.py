@@ -1,16 +1,13 @@
 """Backend entry point with authenticated admin catalog routes.
-Run from the new folder: python -m uvicorn admin_backend:app --port 8000
+Run from the project root: python -m uvicorn app.admin_backend:app --app-dir backend --port 8000
 """
 import os
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.main import app as public_app
-from admin_routes import router as admin_router
-from user_accounts import router as accounts_router
+from app.admin_routes import router as admin_router
+from app.user_accounts import router as accounts_router
 
 app = FastAPI(title="Railway Gate Tracking API with Admin")
 app.add_middleware(CORSMiddleware,
