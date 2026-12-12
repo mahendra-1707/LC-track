@@ -6,10 +6,11 @@ const catalog = {
  trains: {label:"Trains", singular:"train", fields:[["train_number","Train number"],["train_name","Train name"],["source_station_id","Source station","station"],["destination_station_id","Destination station","station"],["days_of_operation","Days of operation","optional"]]},
  stations: {label:"Stations", singular:"station", fields:[["name","Station name"],["station_code","Station code"],["latitude","Latitude","number"],["longitude","Longitude","number"]]},
  crossings: {label:"Gates", singular:"gate", fields:[["name","Gate name"],["crossing_code","Gate code"],["station_id","Nearest station","station"],["latitude","Latitude","number"],["longitude","Longitude","number"],["railway_division","Railway division","optional"]]},
- users: {label:"Users", singular:"user"}
+ users: {label:"Users", singular:"user"},
+ feedback: {label:"Feedback", singular:"feedback"}
 };
 const timingFields = [["station_id","Station","station"],["arrival_time","Arrival time","time"],["departure_time","Departure time","time"],["day_offset","Day offset (0 for first day)","offset"],["stop_sequence","Stop number","integer"]];
-let auth = null, kind = "trains", editing = null, original = {}, editingKind = "trains", registering = false, data = {trains:[], stations:[], crossings:[], users:[], schedules:[]};
+let auth = null, kind = "trains", editing = null, original = {}, editingKind = "trains", registering = false, data = {trains:[], stations:[], crossings:[], users:[], schedules:[], feedback:[]};
 const expandedTrains = new Set();
 function message(text, error=false) { $("message").textContent=text; $("message").hidden=!text; $("message").className=error?"error":""; }
 async function request(path, options={}) {
@@ -19,8 +20,8 @@ async function request(path, options={}) {
  return result;
 }
 async function load() {
- const result=await Promise.all(["trains","stations","crossings","schedules"].map(key=>request(`/api/${key}`)).concat(request("/api/admin/users")));
- [data.trains,data.stations,data.crossings,data.schedules,data.users]=result; render();
+ const result=await Promise.all(["trains","stations","crossings","schedules"].map(key=>request(`/api/${key}`)).concat([request("/api/admin/users"),request("/api/admin/feedback")]));
+ [data.trains,data.stations,data.crossings,data.schedules,data.users,data.feedback]=result; render();
 }
 function button(label, fn, className) {const b=document.createElement("button"); b.type="button"; b.className=className; b.textContent=label; b.addEventListener("click",fn); return b;}
 function station(id) { return data.stations.find(s=>s.id===id)?.name || `Station ${id}`; }
@@ -54,14 +55,16 @@ function render() {
  const tabs=$("tabs"); tabs.replaceChildren();
  Object.keys(catalog).forEach(key=>{const item=button(`${catalog[key].label} (${data[key].length})`,()=>{kind=key; $("editor").hidden=true; message(""); render();}, key===kind?"active":""); tabs.append(item);});
  $("add").textContent=`+ Add ${catalog[kind].singular}`; $("list-title").textContent=catalog[kind].label;
- $("add").hidden=kind==="users";
- ["Name",kind==="users"?"Username":"Code",kind==="users"?"Registered":"Details",kind==="users"?"":"Actions"].forEach((label,i)=>document.querySelectorAll("thead th")[i].textContent=label);
+ $("add").hidden=kind==="users" || kind==="feedback";
+ const columns=kind==="feedback"?["Name","Email","Feedback","Submitted"]:["Name",kind==="users"?"Username":"Code",kind==="users"?"Registered":"Details",kind==="users"?"":"Actions"];
+ columns.forEach((label,i)=>document.querySelectorAll("thead th")[i].textContent=label);
  $("train-list").hidden=kind!=="trains"; $("catalog-table").hidden=kind==="trains";
  $("train-list").replaceChildren();
  if(kind==="trains") {data.trains.forEach(row=>$("train-list").append(trainCard(row))); $("empty").hidden=data.trains.length>0; return;}
  const body=$("records"); body.replaceChildren(); $("empty").hidden=data[kind].length>0;
  for (const row of data[kind]) {
   const tr=document.createElement("tr");
+  if(kind==="feedback") { [row.name,row.email || "—",row.message,new Date(row.created_at).toLocaleString()].forEach(value=>{const td=document.createElement("td");td.textContent=value;td.style.whiteSpace="pre-wrap";tr.append(td);});body.append(tr);continue; }
   if(kind==="users") { [row.display_name,row.username,new Date(row.created_at).toLocaleString(),""].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});body.append(tr);continue; }
   const details=kind==="trains" ? `${station(row.source_station_id)} ? ${station(row.destination_station_id)}${row.days_of_operation ? " ? "+row.days_of_operation : ""}` : kind==="stations" ? `${row.latitude}, ${row.longitude}` : `${station(row.station_id)} ? ${row.latitude}, ${row.longitude}`;
   [row.name||row.train_name,row.station_code||row.crossing_code||row.train_number,details].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});

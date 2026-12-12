@@ -349,6 +349,15 @@ nav ul li a:hover {
     font-size: 16px;
 }
 
+.feedback-form { max-width: 700px; margin-top: 30px; display: grid; gap: 14px; }
+.feedback-form h3 { margin: 0; color: #f8fafc; }
+.feedback-form p { color: #cbd5e1; }
+.feedback-form label { display: grid; gap: 6px; color: #e2e8f0; font-size: 14px; text-align: left; }
+.feedback-form input, .feedback-form textarea { width: 100%; padding: 12px; border: 1px solid #475d88; border-radius: 8px; background: #0b1428; color: #f8fafc; font: inherit; box-sizing: border-box; }
+.feedback-form textarea { resize: vertical; min-height: 120px; }
+.feedback-form button { justify-self: start; border: 0; border-radius: 8px; padding: 12px 20px; background: #2563eb; color: white; font: inherit; cursor: pointer; }
+.feedback-form button:disabled { opacity: .6; cursor: wait; }
+
 /* FOOTER */
 
 footer {
@@ -806,6 +815,16 @@ footer p {
             alternative route suggestions.
         </p>
 
+        <form id="feedback-form" class="feedback-form">
+            <h3>Share your feedback</h3>
+            <p>Tell us how we can improve the LC Tracking System.</p>
+            <label for="feedback-name">Name<input id="feedback-name" name="name" autocomplete="name" maxlength="100" required></label>
+            <label for="feedback-email">Email (optional)<input id="feedback-email" name="email" type="email" autocomplete="email" maxlength="254"></label>
+            <label for="feedback-message">Your feedback<textarea id="feedback-message" name="message" maxlength="2000" required></textarea></label>
+            <button type="submit">Send feedback</button>
+            <p id="feedback-status" role="status" aria-live="polite"></p>
+        </form>
+
     </section>
 
 
@@ -893,6 +912,7 @@ document.querySelectorAll(".card-map-btn").forEach(function (btn) {
     <script src="gate-status.js?v=20261208-map-only"></script>
 
 <script src="account.js"></script>
+<script src="feedback.js"></script>
 </body>
 
 </html>

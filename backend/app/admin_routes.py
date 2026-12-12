@@ -14,6 +14,7 @@ from app.routes.stations import create_station
 from app.routes.crossings import create_crossing
 from app.routes.train_schedules import create_schedule
 from app.models.user_account import UserAccount
+from app.models.feedback import Feedback
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"], dependencies=[Depends(require_admin)])
 
@@ -40,6 +41,10 @@ def session():
 @router.get("/users")
 def list_users(db: Session = Depends(get_db)):
     return [{"id": user.id, "username": user.username, "display_name": user.display_name, "created_at": user.created_at.isoformat()} for user in db.query(UserAccount).order_by(UserAccount.created_at.desc()).all()]
+
+@router.get("/feedback")
+def list_feedback(db: Session = Depends(get_db)):
+    return [{"id": item.id, "name": item.name, "email": item.email, "message": item.message, "created_at": item.created_at.isoformat()} for item in db.query(Feedback).order_by(Feedback.created_at.desc(), Feedback.id.desc()).all()]
 
 def get_record(db, model, record_id):
     record = db.get(model, record_id)

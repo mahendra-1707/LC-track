@@ -8,6 +8,7 @@ LC-track is a community project for viewing railway level-crossing information, 
 - Lets visitors register and sign in with a user account. Admin credentials open the admin dashboard from the same sign-in page.
 - Supports Google sign-in and email-based password recovery for regular users when the services are configured. Existing username accounts must sign in and verify a recovery email before they can reset their password. Google accounts remain separate from existing username accounts.
 - Lets admins manage trains, stations, gates, and train timings. Changes are saved to the database; registered users are listed in the Users tab. The dashboard refreshes its data every 10 seconds while open and not editing.
+- Visitors can submit feedback from the About section. Submissions are stored in PostgreSQL and are visible only to signed-in admins in the Feedback tab, which refreshes with the rest of the dashboard. A name and message are required; an email address is optional.
 - Stores user passwords as hashes; the admin user list does not show passwords.
 
 ## Requirements
@@ -92,4 +93,5 @@ Google sign-in and password recovery need Google OAuth and a Resend email servic
 - Train times are schedule estimates, not live train positions or verified gate observations. Do not rely on the app to decide whether a crossing is safe; obey railway signals and gate staff.
 - The public page has hard-coded gate cards. Adding or deleting a gate in the database does not automatically add or remove its card.
 - Records with dependent schedules, gate observations, or reports cannot be deleted until those dependencies are resolved.
+- Feedback submission is available through the `app.admin_backend` entry point; it is separate from the public catalog's read-only setting. The form accepts up to 2,000 characters per message and applies a basic submission rate limit.
 - Locally, the website connects to `http://127.0.0.1:8000`. On Vercel, `/api/` requests are forwarded to the Render backend configured in `vercel.json`; dashboard collection requests use paths without trailing slashes. Render must run `python initialize.py && uvicorn app.admin_backend:app --host 0.0.0.0 --port $PORT` and have the database and admin credentials configured before account and admin features work. Configure `FRONTEND_ORIGINS` for any direct cross-origin API clients and use HTTPS.

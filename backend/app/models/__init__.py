@@ -18,3 +18,4 @@ __all__ = [
     "CommunityReport",
 ]
 
+from app.models.feedback import Feedback

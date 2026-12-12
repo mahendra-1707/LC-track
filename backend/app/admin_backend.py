@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.main import app as public_app
 from app.admin_routes import router as admin_router
 from app.user_accounts import router as accounts_router
+from app.routes.feedback import router as feedback_router
 
 app = FastAPI(title="Railway Gate Tracking API with Admin")
 app.add_middleware(CORSMiddleware,
@@ -22,4 +23,5 @@ async def protect_catalog_writes(request: Request, call_next):
 
 app.include_router(admin_router)
 app.include_router(accounts_router)
+app.include_router(feedback_router)
 app.mount("/", public_app)
