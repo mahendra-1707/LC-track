@@ -18,7 +18,7 @@ async function request(path, options={}) {
  return result;
 }
 async function load() {
- const result=await Promise.all(["trains","stations","crossings","schedules"].map(key=>request(`/api/${key}/`)).concat(request("/api/admin/users")));
+ const result=await Promise.all(["trains","stations","crossings","schedules"].map(key=>request(`/api/${key}`)).concat(request("/api/admin/users")));
  [data.trains,data.stations,data.crossings,data.schedules,data.users]=result; render();
 }
 function button(label, fn, className) {const b=document.createElement("button"); b.type="button"; b.className=className; b.textContent=label; b.addEventListener("click",fn); return b;}

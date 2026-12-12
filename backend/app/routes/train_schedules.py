@@ -92,6 +92,7 @@ def create_schedule(
     return format_schedule_response(new_schedule)
 
 
+@router.get("", response_model=list[TrainScheduleResponse], include_in_schema=False)
 @router.get("/", response_model=list[TrainScheduleResponse])
 def get_all_schedules(
     verified_only: bool = False,

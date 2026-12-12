@@ -66,6 +66,7 @@ def create_station(
     )
 
 
+@router.get("", response_model=list[StationResponse], include_in_schema=False)
 @router.get("/", response_model=list[StationResponse])
 def get_stations(db: Session = Depends(get_db)):
     # Extract coordinates from the PostGIS geography column

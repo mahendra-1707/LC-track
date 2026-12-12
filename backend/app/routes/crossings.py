@@ -104,6 +104,7 @@ def create_crossing(
     )
 
 
+@router.get("", response_model=list[CrossingResponse], include_in_schema=False)
 @router.get("/", response_model=list[CrossingResponse])
 def get_crossings(
     active_only: bool = False,

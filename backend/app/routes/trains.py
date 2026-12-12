@@ -80,6 +80,7 @@ def create_train(
     return new_train
 
 
+@router.get("", response_model=list[TrainResponse], include_in_schema=False)
 @router.get("/", response_model=list[TrainResponse])
 def get_trains(
     verified_only: bool = False,
